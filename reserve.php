@@ -22,29 +22,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $svcPost  = $_POST['services'] ?? [];
 
     try {
-        // 1. Cari jenis bilik
+        // 1. Find room type
         $room = null;
         foreach ($rooms as $r) {
             if ((int)$r['room_type_id'] === $roomId) { $room = $r; }
         }
-        if (!$room) throw new Exception('Sila pilih jenis bilik.');
+        if (!$room) throw new Exception('Please select a room type.');
 
-        // 2. Semak tarikh
+        // 2. Validate date
         $d = DateTime::createFromFormat('Y-m-d', $date);
-        if (!$d || $d->format('Y-m-d') !== $date) throw new Exception('Tarikh tidak sah.');
-        if ($date < date('Y-m-d')) throw new Exception('Tarikh tidak boleh pada masa lalu.');
+        if (!$d || $d->format('Y-m-d') !== $date) throw new Exception('Invalid date.');
+        if ($date < date('Y-m-d')) throw new Exception('Date cannot be in the past.');
 
-        // 3. Semak kucing (mesti milik sendiri dan ikut kapasiti bilik)
+        // 3. Validate cats (must be own cats and fit the room capacity)
         $myIds = array_map('intval', array_column($cats, 'cat_id'));
         if (!$selected || array_diff($selected, $myIds)) {
-            throw new Exception('Sila pilih kucing anda.');
+            throw new Exception('Please select your cat(s).');
         }
         if (count($selected) < $room['min_cats'] || count($selected) > $room['max_cats']) {
-            throw new Exception('Bilik ' . $room['name'] . ' untuk ' .
-                $room['min_cats'] . '-' . $room['max_cats'] . ' kucing sahaja.');
+            throw new Exception('The ' . $room['name'] . ' room accepts ' .
+                $room['min_cats'] . '-' . $room['max_cats'] . ' cat(s) only.');
         }
 
-        // 4. Kira servis tambahan
+        // 4. Calculate extra services
         $svcPrice = [];
         foreach ($services as $s) { $svcPrice[(int)$s['service_id']] = $s['price']; }
         $extras = [];
@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // 5. Simpan (guna transaction supaya semua berjaya atau semua batal)
+        // 5. Save (transaction: everything succeeds or nothing is saved)
         $pdo->beginTransaction();
 
         $stmt = $pdo->prepare("SELECT room_label FROM reservations
@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$roomId, $date]);
         $used = $stmt->fetchAll(PDO::FETCH_COLUMN);
         if (count($used) >= (int)$room['total_rooms']) {
-            throw new Exception('Tiada bilik ' . $room['name'] . ' kosong pada tarikh ini.');
+            throw new Exception('No ' . $room['name'] . ' rooms available on this date.');
         }
         $label = '';
         for ($i = 1; $i <= (int)$room['total_rooms']; $i++) {
@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } catch (PDOException $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        $error = 'Ralat sistem. Sila cuba lagi.';
+        $error = 'System error. Please try again.';
     } catch (Exception $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         $error = $e->getMessage();
@@ -102,38 +102,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Buat Tempahan</title>
+    <title>Make Reservation</title>
 </head>
 <body>
-    <h2>Buat Tempahan</h2>
-    <p><a href="dashboard.php">Kembali</a></p>
+    <h2>Make Reservation</h2>
+    <p><a href="dashboard.php">Back</a></p>
     <?php if ($error): ?><p style="color:red;"><?= htmlspecialchars($error) ?></p><?php endif; ?>
 
     <?php if (!$cats): ?>
-        <p>Anda belum ada kucing. <a href="cat_add.php">Tambah kucing dahulu</a>.</p>
+        <p>You have no cats yet. <a href="cat_add.php">Add a cat first</a>.</p>
     <?php else: ?>
     <form method="post">
-        <p>Jenis bilik:<br>
+        <p>Room type:<br>
             <select name="room_type_id" required>
-                <option value="">-- Pilih --</option>
+                <option value="">-- Select --</option>
                 <?php foreach ($rooms as $r): ?>
                 <option value="<?= $r['room_type_id'] ?>">
                     <?= htmlspecialchars($r['name']) ?> -
-                    <?= $r['min_cats'] ?>-<?= $r['max_cats'] ?> kucing -
+                    <?= $r['min_cats'] ?>-<?= $r['max_cats'] ?> cat(s) -
                     RM<?= number_format($r['price'], 2) ?>
                 </option>
                 <?php endforeach; ?>
             </select>
         </p>
 
-        <p>Tarikh:<br>
+        <p>Date:<br>
             <input type="date" name="res_date" min="<?= date('Y-m-d') ?>" required>
         </p>
 
-        <p>Pilih kucing dan servis tambahan:</p>
+        <p>Select cats and additional services:</p>
         <?php foreach ($cats as $c): ?>
         <fieldset style="margin-bottom:10px;">
             <label>
@@ -149,7 +149,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </fieldset>
         <?php endforeach; ?>
 
-        <button type="submit">Hantar Tempahan</button>
+        <button type="submit">Submit Reservation</button>
     </form>
     <?php endif; ?>
 </body>

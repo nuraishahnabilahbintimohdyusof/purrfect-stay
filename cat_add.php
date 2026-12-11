@@ -19,13 +19,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $count->execute([$uid]);
 
     if ($name === '') {
-        $error = 'Nama tidak boleh kosong.';
+        $error = 'Name cannot be empty.';
     } elseif (!ctype_digit((string)$age)) {
-        $error = 'Umur mesti nombor 0 atau lebih.';
+        $error = 'Age must be a number, 0 or more.';
     } elseif (!in_array($gender, ['Female', 'Male'], true)) {
-        $error = 'Jantina tidak sah.';
+        $error = 'Invalid gender.';
     } elseif ($count->fetchColumn() >= 50) {
-        $error = 'Had maksimum 50 kucing dicapai.';
+        $error = 'Maximum of 50 cats reached.';
     } else {
         $stmt = $pdo->prepare(
             "INSERT INTO cats (owner_id, name, breed, age, colour, gender) VALUES (?, ?, ?, ?, ?, ?)"
@@ -37,27 +37,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Tambah Kucing</title>
+    <title>Add Cat</title>
 </head>
 <body>
-    <h2>Tambah Kucing</h2>
+    <h2>Add Cat</h2>
     <?php if ($error): ?><p style="color:red;"><?= htmlspecialchars($error) ?></p><?php endif; ?>
     <form method="post">
-        <p>Nama:<br><input type="text" name="name" required></p>
-        <p>Baka:<br><input type="text" name="breed"></p>
-        <p>Umur (tahun):<br><input type="number" name="age" min="0" required></p>
-        <p>Warna:<br><input type="text" name="colour"></p>
-        <p>Jantina:<br>
+        <p>Name:<br><input type="text" name="name" required></p>
+        <p>Breed:<br><input type="text" name="breed"></p>
+        <p>Age (years):<br><input type="number" name="age" min="0" required></p>
+        <p>Colour:<br><input type="text" name="colour"></p>
+        <p>Gender:<br>
             <select name="gender" required>
                 <option value="Female">Female</option>
                 <option value="Male">Male</option>
             </select>
         </p>
-        <button type="submit">Simpan</button>
-        <a href="cats.php">Batal</a>
+        <button type="submit">Save</button>
+        <a href="cats.php">Cancel</a>
     </form>
 </body>
 </html>

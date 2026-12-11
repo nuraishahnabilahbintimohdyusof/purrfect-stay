@@ -15,7 +15,7 @@ $stmt = $pdo->prepare("SELECT r.*, rt.name AS room_name, rt.price AS room_price
 $stmt->execute([$id, $uid]);
 $res = $stmt->fetch();
 if (!$res) {
-    die('Resit tidak dijumpai.');
+    die('Receipt not found.');
 }
 
 $stmt = $pdo->prepare("SELECT * FROM payments
@@ -23,7 +23,7 @@ $stmt = $pdo->prepare("SELECT * FROM payments
 $stmt->execute([$id]);
 $pay = $stmt->fetch();
 if (!$pay) {
-    die('Belum ada bayaran untuk tempahan ini.');
+    die('No payment found for this reservation.');
 }
 
 $stmt = $pdo->prepare("SELECT s.name AS service_name, c.name AS cat_name, rs.price
@@ -35,23 +35,23 @@ $stmt->execute([$id]);
 $svcs = $stmt->fetchAll();
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Resit</title>
+    <title>Receipt</title>
 </head>
 <body>
     <h2>OFFICIAL RECEIPT</h2>
     <p>Purrfect Stay Cat Motel</p>
     <p>
-        No. Bayaran: <b><?= $pay['payment_id'] ?></b><br>
-        Pengguna: <?= htmlspecialchars($_SESSION['username']) ?><br>
-        Tarikh bayaran: <?= htmlspecialchars($pay['paid_at']) ?><br>
-        Tarikh tempahan: <?= htmlspecialchars($res['res_date']) ?>
+        Payment No.: <b><?= $pay['payment_id'] ?></b><br>
+        User: <?= htmlspecialchars($_SESSION['username']) ?><br>
+        Payment date: <?= htmlspecialchars($pay['paid_at']) ?><br>
+        Reservation date: <?= htmlspecialchars($res['res_date']) ?>
     </p>
     <table border="1" cellpadding="6" cellspacing="0">
         <tr>
-            <td>Bilik <?= htmlspecialchars($res['room_label']) ?> (<?= htmlspecialchars($res['room_name']) ?>)</td>
+            <td>Room <?= htmlspecialchars($res['room_label']) ?> (<?= htmlspecialchars($res['room_name']) ?>)</td>
             <td align="right">RM<?= number_format($res['room_price'], 2) ?></td>
         </tr>
         <?php foreach ($svcs as $s): ?>
@@ -61,11 +61,11 @@ $svcs = $stmt->fetchAll();
         </tr>
         <?php endforeach; ?>
         <tr>
-            <td><b>JUMLAH DIBAYAR</b></td>
+            <td><b>TOTAL PAID</b></td>
             <td align="right"><b>RM<?= number_format($pay['amount'], 2) ?></b></td>
         </tr>
     </table>
-    <p>Terima kasih kerana memilih Purrfect Stay Cat Motel!</p>
-    <p><a href="reservations.php">Kembali</a></p>
+    <p>Thank you for choosing Purrfect Stay Cat Motel!</p>
+    <p><a href="reservations.php">Back</a></p>
 </body>
 </html>

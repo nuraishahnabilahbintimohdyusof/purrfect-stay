@@ -20,12 +20,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: dashboard.php');
         exit;
     } else {
-        $error = 'Username atau password salah.';
+        $error = 'Incorrect username or password.';
     }
 }
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <title>Login - Purrfect Stay</title>
@@ -38,6 +38,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <p>Password:<br><input type="password" name="password" required></p>
         <button type="submit">Login</button>
     </form>
-    <p>Belum ada akaun? <a href="register.php">Register</a></p>
+    <p>Don't have an account? <a href="register.php">Register</a></p>
 </body>
 </html>

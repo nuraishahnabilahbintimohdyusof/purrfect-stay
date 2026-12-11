@@ -13,7 +13,7 @@ $stmt = $pdo->prepare("SELECT * FROM reservations
 $stmt->execute([$id, $uid]);
 $res = $stmt->fetch();
 if (!$res) {
-    die('Tempahan tidak dijumpai atau tidak boleh dibayar.');
+    die('Reservation not found or cannot be paid.');
 }
 
 $stmt = $pdo->prepare("SELECT COUNT(*) FROM payments WHERE res_id = ? AND status = 'PAID'");
@@ -32,19 +32,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Bayaran</title>
+    <title>Payment</title>
 </head>
 <body>
-    <h2>Bayaran</h2>
-    <p>Tempahan #<?= $res['res_id'] ?> - Bilik <?= htmlspecialchars($res['room_label']) ?></p>
-    <p>Jumlah: <b>RM<?= number_format($res['total_price'], 2) ?></b></p>
+    <h2>Payment</h2>
+    <p>Reservation #<?= $res['res_id'] ?> - Room <?= htmlspecialchars($res['room_label']) ?></p>
+    <p>Total: <b>RM<?= number_format($res['total_price'], 2) ?></b></p>
     <form method="post">
         <input type="hidden" name="res_id" value="<?= $res['res_id'] ?>">
-        <button type="submit">Sahkan Bayaran</button>
-        <a href="reservations.php">Batal</a>
+        <button type="submit">Confirm Payment</button>
+        <a href="reservations.php">Cancel</a>
     </form>
 </body>
 </html>

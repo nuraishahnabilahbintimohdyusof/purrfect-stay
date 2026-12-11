@@ -24,23 +24,23 @@ $svcStmt = $pdo->prepare("SELECT s.name AS service_name, c.name AS cat_name
     WHERE rs.res_id = ?");
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Tempahan Saya</title>
+    <title>My Reservations</title>
 </head>
 <body>
-    <h2>Tempahan Saya</h2>
-    <p><a href="reserve.php">+ Buat Tempahan</a> | <a href="dashboard.php">Kembali</a></p>
+    <h2>My Reservations</h2>
+    <p><a href="reserve.php">+ Make Reservation</a> | <a href="dashboard.php">Back</a></p>
 
     <?php if (!$list): ?>
-        <p>Belum ada tempahan.</p>
+        <p>No reservations yet.</p>
     <?php else: ?>
     <table border="1" cellpadding="6" cellspacing="0">
         <tr>
-            <th>ID</th><th>Bilik</th><th>Tarikh</th><th>Kucing</th>
-            <th>Servis Tambahan</th><th>Jumlah (RM)</th>
-            <th>Status</th><th>Bayaran</th><th>Tindakan</th>
+            <th>ID</th><th>Room</th><th>Date</th><th>Cats</th>
+            <th>Extra Services</th><th>Total (RM)</th>
+            <th>Status</th><th>Payment</th><th>Action</th>
         </tr>
         <?php foreach ($list as $r): ?>
         <?php
@@ -61,21 +61,21 @@ $svcStmt = $pdo->prepare("SELECT s.name AS service_name, c.name AS cat_name
             </td>
             <td><?= number_format($r['total_price'], 2) ?></td>
             <td><?= htmlspecialchars($r['status']) ?></td>
-            <td><?= $r['paid'] ? 'Dibayar' : 'Belum' ?></td>
+            <td><?= $r['paid'] ? 'Paid' : 'Unpaid' ?></td>
             <td>
                 <?php if ($r['status'] === 'APPROVED' && !$r['paid']): ?>
-                    <a href="pay.php?id=<?= $r['res_id'] ?>">Bayar</a> |
-                    <a href="cancel.php?id=<?= $r['res_id'] ?>">Batal</a>
+                    <a href="pay.php?id=<?= $r['res_id'] ?>">Pay</a> |
+                    <a href="cancel.php?id=<?= $r['res_id'] ?>">Cancel</a>
                 <?php elseif ($r['status'] === 'APPROVED' && $r['paid']): ?>
-                    <a href="receipt.php?id=<?= $r['res_id'] ?>">Resit</a> |
-                    <a href="cancel.php?id=<?= $r['res_id'] ?>">Batal</a>
+                    <a href="receipt.php?id=<?= $r['res_id'] ?>">Receipt</a> |
+                    <a href="cancel.php?id=<?= $r['res_id'] ?>">Cancel</a>
                     <form method="post" action="checkout.php" style="display:inline"
-                          onsubmit="return confirm('Check-out kucing sekarang?');">
+                          onsubmit="return confirm('Check out your cats now?');">
                         <input type="hidden" name="res_id" value="<?= $r['res_id'] ?>">
                         <button type="submit">Check-out</button>
                     </form>
                 <?php elseif ($r['status'] === 'CHECKED-OUT'): ?>
-                    <a href="receipt.php?id=<?= $r['res_id'] ?>">Resit</a>
+                    <a href="receipt.php?id=<?= $r['res_id'] ?>">Receipt</a>
                 <?php else: ?>
                     -
                 <?php endif; ?>

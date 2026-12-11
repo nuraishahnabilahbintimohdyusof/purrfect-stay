@@ -13,7 +13,7 @@ $stmt = $pdo->prepare("SELECT * FROM reservations
 $stmt->execute([$id, $uid]);
 $res = $stmt->fetch();
 if (!$res) {
-    die('Tempahan tidak dijumpai atau tidak boleh dibatalkan.');
+    die('Reservation not found or cannot be cancelled.');
 }
 
 $stmt = $pdo->prepare("SELECT COUNT(*) FROM payments WHERE res_id = ? AND status = 'PAID'");
@@ -25,7 +25,7 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $reason = trim($_POST['reason'] ?? '');
     if ($reason === '') {
-        $error = 'Sila nyatakan sebab pembatalan.';
+        $error = 'Please state the reason for cancellation.';
     } else {
         try {
             $pdo->beginTransaction();
@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 WHERE res_id = ? AND user_id = ? AND status = 'APPROVED'");
             $stmt->execute([$id, $uid]);
             if ($stmt->rowCount() !== 1) {
-                throw new Exception('Tempahan tidak boleh dibatalkan.');
+                throw new Exception('Reservation cannot be cancelled.');
             }
 
             $stmt = $pdo->prepare("INSERT INTO cancellations
@@ -47,33 +47,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         } catch (Exception $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            $error = 'Pembatalan gagal. Sila cuba lagi.';
+            $error = 'Cancellation failed. Please try again.';
         }
     }
 }
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Batal Tempahan</title>
+    <title>Cancel Reservation</title>
 </head>
 <body>
-    <h2>Batal Tempahan</h2>
-    <p>Tempahan #<?= $res['res_id'] ?> - Bilik <?= htmlspecialchars($res['room_label']) ?>
+    <h2>Cancel Reservation</h2>
+    <p>Reservation #<?= $res['res_id'] ?> - Room <?= htmlspecialchars($res['room_label']) ?>
        (<?= htmlspecialchars($res['res_date']) ?>)</p>
-    <p>Jumlah tempahan: RM<?= number_format($res['total_price'], 2) ?></p>
-    <p>Bayaran: <?= $paid ? 'Sudah dibayar' : 'Belum dibayar' ?></p>
-    <p>Jumlah bayaran balik: <b>RM<?= number_format($refund, 2) ?></b></p>
+    <p>Reservation total: RM<?= number_format($res['total_price'], 2) ?></p>
+    <p>Payment: <?= $paid ? 'Paid' : 'Unpaid' ?></p>
+    <p>Refund amount: <b>RM<?= number_format($refund, 2) ?></b></p>
 
     <?php if ($error): ?><p style="color:red;"><?= htmlspecialchars($error) ?></p><?php endif; ?>
     <form method="post">
         <input type="hidden" name="res_id" value="<?= $res['res_id'] ?>">
-        <p>Sebab pembatalan:<br>
+        <p>Reason for cancellation:<br>
             <input type="text" name="reason" maxlength="255" size="40" required>
         </p>
-        <button type="submit">Sahkan Pembatalan</button>
-        <a href="reservations.php">Kembali</a>
+        <button type="submit">Confirm Cancellation</button>
+        <a href="reservations.php">Back</a>
     </form>
 </body>
 </html>

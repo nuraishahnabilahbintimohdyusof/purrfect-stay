@@ -10,25 +10,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'] ?? '';
 
     if ($username === '' || strlen($username) > 20) {
-        $error = 'Username tidak sah (maksimum 20 aksara).';
+        $error = 'Invalid username (maximum 20 characters).';
     } elseif (strlen($password) < 6) {
-        $error = 'Password minimum 6 aksara.';
+        $error = 'Password must be at least 6 characters.';
     } else {
         $stmt = $pdo->prepare("SELECT user_id FROM users WHERE username = ?");
         $stmt->execute([$username]);
         if ($stmt->fetch()) {
-            $error = 'Username sudah wujud.';
+            $error = 'Username already exists.';
         } else {
             $hash = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $pdo->prepare("INSERT INTO users (username, password_hash) VALUES (?, ?)");
             $stmt->execute([$username, $hash]);
-            $success = 'Pendaftaran berjaya! Sila login.';
+            $success = 'Registration successful! Please log in.';
         }
     }
 }
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <title>Register - Purrfect Stay</title>
@@ -42,6 +42,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <p>Password:<br><input type="password" name="password" required></p>
         <button type="submit">Register</button>
     </form>
-    <p>Dah ada akaun? <a href="login.php">Login</a></p>
+    <p>Already have an account? <a href="login.php">Login</a></p>
 </body>
 </html>

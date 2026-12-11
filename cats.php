@@ -7,7 +7,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 $uid = $_SESSION['user_id'];
 
-// Padam (soft delete): hanya kucing milik sendiri
+// Delete (soft delete): own cats only
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
     $stmt = $pdo->prepare("UPDATE cats SET is_active = 0 WHERE cat_id = ? AND owner_id = ?");
     $stmt->execute([(int)$_POST['delete_id'], $uid]);
@@ -20,22 +20,22 @@ $stmt->execute([$uid]);
 $cats = $stmt->fetchAll();
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Kucing Saya</title>
+    <title>My Cats</title>
 </head>
 <body>
-    <h2>Kucing Saya</h2>
-    <p><a href="cat_add.php">+ Tambah Kucing</a> | <a href="dashboard.php">Kembali</a></p>
+    <h2>My Cats</h2>
+    <p><a href="cat_add.php">+ Add Cat</a> | <a href="dashboard.php">Back</a></p>
 
     <?php if (!$cats): ?>
-        <p>Belum ada kucing didaftarkan.</p>
+        <p>No cats registered yet.</p>
     <?php else: ?>
     <table border="1" cellpadding="6" cellspacing="0">
         <tr>
-            <th>ID</th><th>Nama</th><th>Baka</th><th>Umur</th>
-            <th>Warna</th><th>Jantina</th><th>Tindakan</th>
+            <th>ID</th><th>Name</th><th>Breed</th><th>Age</th>
+            <th>Colour</th><th>Gender</th><th>Action</th>
         </tr>
         <?php foreach ($cats as $c): ?>
         <tr>
@@ -48,9 +48,9 @@ $cats = $stmt->fetchAll();
             <td>
                 <a href="cat_edit.php?id=<?= $c['cat_id'] ?>">Edit</a>
                 <form method="post" style="display:inline"
-                      onsubmit="return confirm('Padam kucing ini?');">
+                      onsubmit="return confirm('Delete this cat?');">
                     <input type="hidden" name="delete_id" value="<?= $c['cat_id'] ?>">
-                    <button type="submit">Padam</button>
+                    <button type="submit">Delete</button>
                 </form>
             </td>
         </tr>

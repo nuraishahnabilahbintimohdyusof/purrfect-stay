@@ -12,7 +12,7 @@ $stmt = $pdo->prepare("SELECT * FROM cats WHERE cat_id = ? AND owner_id = ? AND 
 $stmt->execute([$id, $uid]);
 $cat = $stmt->fetch();
 if (!$cat) {
-    die('Kucing tidak dijumpai.');
+    die('Cat not found.');
 }
 
 $error = '';
@@ -24,11 +24,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $gender = $_POST['gender'] ?? '';
 
     if ($name === '') {
-        $error = 'Nama tidak boleh kosong.';
+        $error = 'Name cannot be empty.';
     } elseif (!ctype_digit((string)$age)) {
-        $error = 'Umur mesti nombor 0 atau lebih.';
+        $error = 'Age must be a number, 0 or more.';
     } elseif (!in_array($gender, ['Female', 'Male'], true)) {
-        $error = 'Jantina tidak sah.';
+        $error = 'Invalid gender.';
     } else {
         $stmt = $pdo->prepare(
             "UPDATE cats SET name=?, breed=?, age=?, colour=?, gender=? WHERE cat_id=? AND owner_id=?"
@@ -41,28 +41,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Edit Kucing</title>
+    <title>Edit Cat</title>
 </head>
 <body>
-    <h2>Edit Kucing</h2>
+    <h2>Edit Cat</h2>
     <?php if ($error): ?><p style="color:red;"><?= htmlspecialchars($error) ?></p><?php endif; ?>
     <form method="post">
         <input type="hidden" name="cat_id" value="<?= $id ?>">
-        <p>Nama:<br><input type="text" name="name" value="<?= htmlspecialchars($cat['name']) ?>" required></p>
-        <p>Baka:<br><input type="text" name="breed" value="<?= htmlspecialchars($cat['breed']) ?>"></p>
-        <p>Umur (tahun):<br><input type="number" name="age" min="0" value="<?= htmlspecialchars($cat['age']) ?>" required></p>
-        <p>Warna:<br><input type="text" name="colour" value="<?= htmlspecialchars($cat['colour']) ?>"></p>
-        <p>Jantina:<br>
+        <p>Name:<br><input type="text" name="name" value="<?= htmlspecialchars($cat['name']) ?>" required></p>
+        <p>Breed:<br><input type="text" name="breed" value="<?= htmlspecialchars($cat['breed']) ?>"></p>
+        <p>Age (years):<br><input type="number" name="age" min="0" value="<?= htmlspecialchars($cat['age']) ?>" required></p>
+        <p>Colour:<br><input type="text" name="colour" value="<?= htmlspecialchars($cat['colour']) ?>"></p>
+        <p>Gender:<br>
             <select name="gender" required>
                 <option value="Female" <?= $cat['gender']==='Female' ? 'selected' : '' ?>>Female</option>
                 <option value="Male" <?= $cat['gender']==='Male' ? 'selected' : '' ?>>Male</option>
             </select>
         </p>
-        <button type="submit">Kemas kini</button>
-        <a href="cats.php">Batal</a>
+        <button type="submit">Update</button>
+        <a href="cats.php">Cancel</a>
     </form>
 </body>
 </html>
