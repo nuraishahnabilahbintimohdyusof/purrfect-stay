@@ -7,7 +7,9 @@ if (!isset($_SESSION['user_id'])) {
 }
 $uid = $_SESSION['user_id'];
 
-$stmt = $pdo->prepare("SELECT r.*, rt.name AS room_name
+$stmt = $pdo->prepare("SELECT r.*, rt.name AS room_name,
+        (SELECT COUNT(*) FROM payments p
+          WHERE p.res_id = r.res_id AND p.status = 'PAID') AS paid
     FROM reservations r
     JOIN room_types rt ON rt.room_type_id = r.room_type_id
     WHERE r.user_id = ?
@@ -15,7 +17,7 @@ $stmt = $pdo->prepare("SELECT r.*, rt.name AS room_name
 $stmt->execute([$uid]);
 $list = $stmt->fetchAll();
 
-$svcStmt = $pdo->prepare("SELECT s.name AS service_name, c.name AS cat_name, rs.price
+$svcStmt = $pdo->prepare("SELECT s.name AS service_name, c.name AS cat_name
     FROM reservation_services rs
     JOIN services s ON s.service_id = rs.service_id
     JOIN cats c ON c.cat_id = rs.cat_id
@@ -37,7 +39,8 @@ $svcStmt = $pdo->prepare("SELECT s.name AS service_name, c.name AS cat_name, rs.
     <table border="1" cellpadding="6" cellspacing="0">
         <tr>
             <th>ID</th><th>Bilik</th><th>Tarikh</th><th>Kucing</th>
-            <th>Servis Tambahan</th><th>Jumlah (RM)</th><th>Status</th>
+            <th>Servis Tambahan</th><th>Jumlah (RM)</th>
+            <th>Status</th><th>Bayaran</th><th>Tindakan</th>
         </tr>
         <?php foreach ($list as $r): ?>
         <?php
@@ -58,6 +61,25 @@ $svcStmt = $pdo->prepare("SELECT s.name AS service_name, c.name AS cat_name, rs.
             </td>
             <td><?= number_format($r['total_price'], 2) ?></td>
             <td><?= htmlspecialchars($r['status']) ?></td>
+            <td><?= $r['paid'] ? 'Dibayar' : 'Belum' ?></td>
+            <td>
+                <?php if ($r['status'] === 'APPROVED' && !$r['paid']): ?>
+                    <a href="pay.php?id=<?= $r['res_id'] ?>">Bayar</a> |
+                    <a href="cancel.php?id=<?= $r['res_id'] ?>">Batal</a>
+                <?php elseif ($r['status'] === 'APPROVED' && $r['paid']): ?>
+                    <a href="receipt.php?id=<?= $r['res_id'] ?>">Resit</a> |
+                    <a href="cancel.php?id=<?= $r['res_id'] ?>">Batal</a>
+                    <form method="post" action="checkout.php" style="display:inline"
+                          onsubmit="return confirm('Check-out kucing sekarang?');">
+                        <input type="hidden" name="res_id" value="<?= $r['res_id'] ?>">
+                        <button type="submit">Check-out</button>
+                    </form>
+                <?php elseif ($r['status'] === 'CHECKED-OUT'): ?>
+                    <a href="receipt.php?id=<?= $r['res_id'] ?>">Resit</a>
+                <?php else: ?>
+                    -
+                <?php endif; ?>
+            </td>
         </tr>
         <?php endforeach; ?>
     </table>
