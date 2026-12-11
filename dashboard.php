@@ -17,6 +17,8 @@ if (!isset($_SESSION['user_id'])) {
        (<?= htmlspecialchars($_SESSION['role']) ?>)</p>
     <ul>
         <li><a href="cats.php">Kucing Saya</a></li>
+        <li><a href="reserve.php">Buat Tempahan</a></li>
+        <li><a href="reservations.php">Tempahan Saya</a></li>
     </ul>
     <p><a href="logout.php">Logout</a></p>
 </body>
