@@ -8,7 +8,7 @@ if (!isset($_SESSION['user_id'])) {
 $uid = $_SESSION['user_id'];
 $id  = (int)($_GET['id'] ?? 0);
 
-$stmt = $pdo->prepare("SELECT r.*, rt.name AS room_name, rt.price AS room_price
+$stmt = $pdo->prepare("SELECT r.*, rt.name AS room_name
     FROM reservations r
     JOIN room_types rt ON rt.room_type_id = r.room_type_id
     WHERE r.res_id = ? AND r.user_id = ?");
@@ -33,6 +33,13 @@ $stmt = $pdo->prepare("SELECT s.name AS service_name, c.name AS cat_name, rs.pri
     WHERE rs.res_id = ?");
 $stmt->execute([$id]);
 $svcs = $stmt->fetchAll();
+
+// Room charge = reservation total minus extra services (price at time of booking)
+$svcTotal = 0;
+foreach ($svcs as $s) {
+    $svcTotal += $s['price'];
+}
+$roomCharge = $res['total_price'] - $svcTotal;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -52,7 +59,7 @@ $svcs = $stmt->fetchAll();
     <table border="1" cellpadding="6" cellspacing="0">
         <tr>
             <td>Room <?= htmlspecialchars($res['room_label']) ?> (<?= htmlspecialchars($res['room_name']) ?>)</td>
-            <td align="right">RM<?= number_format($res['room_price'], 2) ?></td>
+            <td align="right">RM<?= number_format($roomCharge, 2) ?></td>
         </tr>
         <?php foreach ($svcs as $s): ?>
         <tr>
