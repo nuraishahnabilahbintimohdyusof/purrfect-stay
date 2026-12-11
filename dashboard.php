@@ -15,6 +15,9 @@ if (!isset($_SESSION['user_id'])) {
     <h2>Purrfect Stay Cat Motel</h2>
     <p>Selamat datang, <b><?= htmlspecialchars($_SESSION['username']) ?></b>
        (<?= htmlspecialchars($_SESSION['role']) ?>)</p>
+    <ul>
+        <li><a href="cats.php">Kucing Saya</a></li>
+    </ul>
     <p><a href="logout.php">Logout</a></p>
 </body>
 </html>
