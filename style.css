@@ -1,0 +1,123 @@
+:root {
+    --primary: #2f6f8f;
+    --primary-dark: #24566f;
+    --bg: #f4f7fa;
+    --text: #223344;
+    --border: #d5dde5;
+    --danger: #c0392b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    max-width: 1000px;
+    margin: 24px auto;
+    padding: 0 16px;
+    line-height: 1.5;
+}
+
+h2 {
+    color: var(--primary-dark);
+    border-bottom: 3px solid var(--primary);
+    padding-bottom: 8px;
+}
+
+h3, h4 { color: var(--primary-dark); }
+
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Tables */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    margin: 12px 0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+th, td {
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+}
+th { background: var(--primary); color: #fff; }
+tr:nth-child(even) td { background: #f9fbfd; }
+
+/* Main forms (login, register, add cat, etc.) */
+body > form {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    max-width: 480px;
+    margin: 12px 0;
+}
+body > form p { margin: 0 0 12px; }
+
+input[type=text],
+input[type=password],
+input[type=number],
+input[type=date],
+select,
+textarea {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font: inherit;
+    background: #fff;
+}
+td select { width: auto; }
+
+fieldset {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fafcfd;
+}
+
+/* Buttons */
+button {
+    background: var(--primary);
+    color: #fff;
+    border: 0;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+}
+button:hover { background: var(--primary-dark); }
+td button { padding: 3px 10px; font-size: 0.9em; }
+form[onsubmit*="Delete"] button { background: var(--danger); }
+form[onsubmit*="Delete"] button:hover { background: #962d22; }
+
+/* Dashboard menu */
+ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+ul li a {
+    display: block;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+    font-weight: 600;
+}
+ul li a:hover {
+    background: var(--primary);
+    color: #fff;
+    text-decoration: none;
+}
+
+/* Small screens: let wide tables scroll */
+@media (max-width: 700px) {
+    table { display: block; overflow-x: auto; }
+}
