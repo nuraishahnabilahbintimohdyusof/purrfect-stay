@@ -1,0 +1,43 @@
+<?php
+session_start();
+require 'config.php';
+
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
+
+    $stmt = $pdo->prepare("SELECT user_id, username, password_hash, role FROM users WHERE username = ?");
+    $stmt->execute([$username]);
+    $user = $stmt->fetch();
+
+    if ($user && password_verify($password, $user['password_hash'])) {
+        session_regenerate_id(true);
+        $_SESSION['user_id'] = $user['user_id'];
+        $_SESSION['username'] = $user['username'];
+        $_SESSION['role'] = $user['role'];
+        header('Location: dashboard.php');
+        exit;
+    } else {
+        $error = 'Username atau password salah.';
+    }
+}
+?>
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Login - Purrfect Stay</title>
+</head>
+<body>
+    <h2>Login</h2>
+    <?php if ($error): ?><p style="color:red;"><?= htmlspecialchars($error) ?></p><?php endif; ?>
+    <form method="post">
+        <p>Username:<br><input type="text" name="username" required></p>
+        <p>Password:<br><input type="password" name="password" required></p>
+        <button type="submit">Login</button>
+    </form>
+    <p>Belum ada akaun? <a href="register.php">Register</a></p>
+</body>
+</html>
