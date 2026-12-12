@@ -1,14 +1,9 @@
 <?php
-session_start();
 require 'config.php';
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'ADMIN') {
-    header('Location: login.php');
-    exit;
-}
-if (empty($_SESSION['csrf'])) {
-    $_SESSION['csrf'] = bin2hex(random_bytes(16));
-}
-$csrf = $_SESSION['csrf'];
+require 'functions.php';
+require_admin();
+
+$csrf = csrf_token();
 $myId = (int)$_SESSION['user_id'];
 
 $pages = [
@@ -24,34 +19,34 @@ $pages = [
 $page = $_GET['page'] ?? 'users';
 if (!isset($pages[$page])) { $page = 'users'; }
 
-function flash($type, $msg) {
-    $_SESSION['flash'] = [$type, $msg];
-}
-
 function hiddenFields($action) {
     global $csrf;
     return '<input type="hidden" name="csrf" value="' . $csrf . '">'
          . '<input type="hidden" name="action" value="' . $action . '">';
 }
 
-function renderTable($headers, $rows) {
+// $rawCols = column numbers that already contain safe HTML (e.g. badges)
+function renderTable($headers, $rows, $rawCols = []) {
     if (!$rows) {
-        echo '<p>No records found.</p>';
+        echo '<div class="alert alert-info">No records found.</div>';
         return;
     }
-    echo '<table border="1" cellpadding="6" cellspacing="0"><tr>';
+    echo '<div class="card shadow-sm"><div class="table-responsive">';
+    echo '<table class="table table-hover align-middle mb-0"><thead class="table-light"><tr>';
     foreach ($headers as $h) {
-        echo '<th>' . htmlspecialchars($h) . '</th>';
+        echo '<th>' . e($h) . '</th>';
     }
-    echo '</tr>';
+    echo '</tr></thead><tbody>';
     foreach ($rows as $row) {
         echo '<tr>';
+        $i = 0;
         foreach ($row as $cell) {
-            echo '<td>' . htmlspecialchars((string)$cell) . '</td>';
+            echo '<td>' . (in_array($i, $rawCols, true) ? $cell : e($cell)) . '</td>';
+            $i++;
         }
         echo '</tr>';
     }
-    echo '</table>';
+    echo '</tbody></table></div></div>';
 }
 
 /* ---------- Handle form actions ---------- */
@@ -73,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $stmt = $pdo->prepare("UPDATE users SET role = ? WHERE user_id = ?");
             $stmt->execute([$role, $uid]);
-            flash('ok', 'Role updated.');
+            flash_set('success', 'Role updated.');
 
         } elseif ($action === 'delete_user') {
             $uid = (int)($_POST['user_id'] ?? 0);
@@ -91,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $stmt = $pdo->prepare("DELETE FROM users WHERE user_id = ?");
             $stmt->execute([$uid]);
-            flash('ok', 'User deleted.');
+            flash_set('success', 'User deleted.');
 
         } elseif ($action === 'save_room') {
             $id       = (int)($_POST['room_type_id'] ?? 0);
@@ -126,13 +121,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     SET name=?, min_cats=?, max_cats=?, price=?, total_rooms=?, features=?
                     WHERE room_type_id=?");
                 $stmt->execute([$name, (int)$min, (int)$max, $price, (int)$total, $features, $id]);
-                flash('ok', 'Room type updated.');
+                flash_set('success', 'Room type updated.');
             } else {
                 $stmt = $pdo->prepare("INSERT INTO room_types
                     (name, min_cats, max_cats, price, total_rooms, features)
                     VALUES (?, ?, ?, ?, ?, ?)");
                 $stmt->execute([$name, (int)$min, (int)$max, $price, (int)$total, $features]);
-                flash('ok', 'Room type added.');
+                flash_set('success', 'Room type added.');
             }
 
         } elseif ($action === 'delete_room') {
@@ -144,7 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $stmt = $pdo->prepare("DELETE FROM room_types WHERE room_type_id = ?");
             $stmt->execute([$id]);
-            flash('ok', 'Room type deleted.');
+            flash_set('success', 'Room type deleted.');
 
         } elseif ($action === 'save_service') {
             $id    = (int)($_POST['service_id'] ?? 0);
@@ -161,11 +156,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($id > 0) {
                 $stmt = $pdo->prepare("UPDATE services SET name=?, price=? WHERE service_id=?");
                 $stmt->execute([$name, $price, $id]);
-                flash('ok', 'Service updated.');
+                flash_set('success', 'Service updated.');
             } else {
                 $stmt = $pdo->prepare("INSERT INTO services (name, price) VALUES (?, ?)");
                 $stmt->execute([$name, $price]);
-                flash('ok', 'Service added.');
+                flash_set('success', 'Service added.');
             }
 
         } elseif ($action === 'delete_service') {
@@ -177,29 +172,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $stmt = $pdo->prepare("DELETE FROM services WHERE service_id = ?");
             $stmt->execute([$id]);
-            flash('ok', 'Service deleted.');
+            flash_set('success', 'Service deleted.');
 
         } elseif ($action === 'delete_feedback') {
             $id = (int)($_POST['feedback_id'] ?? 0);
             $stmt = $pdo->prepare("DELETE FROM feedback WHERE feedback_id = ?");
             $stmt->execute([$id]);
-            flash('ok', 'Feedback deleted.');
+            flash_set('success', 'Feedback deleted.');
 
         } else {
             throw new Exception('Unknown action.');
         }
 
-    } catch (PDOException $e) {
-        $code = $e->errorInfo[1] ?? 0;
+    } catch (PDOException $ex) {
+        $code = $ex->errorInfo[1] ?? 0;
         if ($code == 1062) {
-            flash('err', 'That name already exists.');
+            flash_set('danger', 'That name already exists.');
         } elseif ($code == 1451) {
-            flash('err', 'Cannot delete: this record is in use.');
+            flash_set('danger', 'Cannot delete: this record is in use.');
         } else {
-            flash('err', 'System error. Please try again.');
+            flash_set('danger', 'System error. Please try again.');
         }
-    } catch (Exception $e) {
-        flash('err', $e->getMessage());
+    } catch (Exception $ex) {
+        flash_set('danger', $ex->getMessage());
     }
     header('Location: admin.php?page=' . $page);
     exit;
@@ -217,237 +212,317 @@ if (isset($_GET['edit']) && in_array($page, ['room_types', 'services'], true)) {
     $editRow = $stmt->fetch() ?: null;
 }
 
-$flash = $_SESSION['flash'] ?? null;
-unset($_SESSION['flash']);
+$pageTitle = 'Admin Panel';
+require 'header.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css">
-    <title>Admin Panel</title>
-</head>
-<body>
-    <h2>Admin Panel</h2>
-    <p>
-        <?php foreach ($pages as $key => $label): ?>
-            <a href="admin.php?page=<?= $key ?>"><?= $key === $page ? '<b>' . $label . '</b>' : $label ?></a> |
-        <?php endforeach; ?>
-        <a href="dashboard.php">Dashboard</a>
-    </p>
-    <h3><?= htmlspecialchars($pages[$page]) ?></h3>
+<h2 class="text-brand mb-3">Admin Panel</h2>
 
-    <?php if ($flash): ?>
-        <p style="color:<?= $flash[0] === 'ok' ? 'green' : 'red' ?>;"><?= htmlspecialchars($flash[1]) ?></p>
-    <?php endif; ?>
+<ul class="nav nav-pills flex-wrap gap-1 mb-4">
+    <?php foreach ($pages as $key => $label): ?>
+    <li class="nav-item">
+        <a class="nav-link <?= $key === $page ? 'active bg-brand' : 'text-brand' ?>"
+           href="admin.php?page=<?= $key ?>"><?= e($label) ?></a>
+    </li>
+    <?php endforeach; ?>
+</ul>
 
-    <?php if ($page === 'users'): ?>
-        <?php $rows = $pdo->query("SELECT user_id, username, role, created_at
-            FROM users ORDER BY user_id")->fetchAll(); ?>
-        <table border="1" cellpadding="6" cellspacing="0">
+<h4 class="mb-3"><?= e($pages[$page]) ?></h4>
+
+<?php if ($page === 'users'): ?>
+    <?php $rows = $pdo->query("SELECT user_id, username, role, created_at
+        FROM users ORDER BY user_id")->fetchAll(); ?>
+    <div class="card shadow-sm"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
             <tr><th>ID</th><th>Username</th><th>Role</th><th>Registered</th><th>Action</th></tr>
-            <?php foreach ($rows as $u): ?>
+        </thead>
+        <tbody>
+        <?php foreach ($rows as $u): ?>
             <tr>
-                <td><?= $u['user_id'] ?></td>
-                <td><?= htmlspecialchars($u['username']) ?></td>
+                <td><?= (int)$u['user_id'] ?></td>
+                <td><?= e($u['username']) ?></td>
                 <td>
                     <?php if ((int)$u['user_id'] === $myId): ?>
-                        <?= htmlspecialchars($u['role']) ?> (you)
+                        <?= e($u['role']) ?> <span class="text-muted">(you)</span>
                     <?php else: ?>
-                    <form method="post" action="admin.php?page=users" style="display:inline">
+                    <form method="post" action="admin.php?page=users" class="d-flex gap-2">
                         <?= hiddenFields('set_role') ?>
-                        <input type="hidden" name="user_id" value="<?= $u['user_id'] ?>">
-                        <select name="role">
+                        <input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>">
+                        <select name="role" class="form-select form-select-sm w-auto">
                             <option value="USER" <?= $u['role'] === 'USER' ? 'selected' : '' ?>>USER</option>
                             <option value="ADMIN" <?= $u['role'] === 'ADMIN' ? 'selected' : '' ?>>ADMIN</option>
                         </select>
-                        <button type="submit">Update</button>
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Update</button>
                     </form>
                     <?php endif; ?>
                 </td>
-                <td><?= htmlspecialchars($u['created_at']) ?></td>
+                <td><?= e($u['created_at']) ?></td>
                 <td>
                     <?php if ((int)$u['user_id'] === $myId): ?>
                         -
                     <?php else: ?>
-                    <form method="post" action="admin.php?page=users" style="display:inline"
+                    <form method="post" action="admin.php?page=users" class="d-inline"
                           onsubmit="return confirm('Delete this user?');">
                         <?= hiddenFields('delete_user') ?>
-                        <input type="hidden" name="user_id" value="<?= $u['user_id'] ?>">
-                        <button type="submit">Delete</button>
+                        <input type="hidden" name="user_id" value="<?= (int)$u['user_id'] ?>">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                     </form>
                     <?php endif; ?>
                 </td>
             </tr>
-            <?php endforeach; ?>
-        </table>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    </div></div>
 
-    <?php elseif ($page === 'cats'): ?>
-        <?php
-        $rows = $pdo->query("SELECT c.cat_id, u.username, c.name, c.breed, c.age, c.colour, c.gender
-            FROM cats c JOIN users u ON u.user_id = c.owner_id
-            WHERE c.is_active = 1 ORDER BY c.cat_id")->fetchAll();
-        renderTable(['ID', 'Owner', 'Name', 'Breed', 'Age', 'Colour', 'Gender'], $rows);
-        ?>
+<?php elseif ($page === 'cats'): ?>
+    <?php
+    $rows = $pdo->query("SELECT c.cat_id, u.username, c.name, c.breed, c.age, c.colour, c.gender
+        FROM cats c JOIN users u ON u.user_id = c.owner_id
+        WHERE c.is_active = 1 ORDER BY c.cat_id")->fetchAll();
+    renderTable(['ID', 'Owner', 'Name', 'Breed', 'Age', 'Colour', 'Gender'], $rows);
+    ?>
 
-    <?php elseif ($page === 'room_types'): ?>
-        <?php
-        $rows = $pdo->query("SELECT * FROM room_types ORDER BY room_type_id")->fetchAll();
-        $e = $editRow ?: ['room_type_id' => '', 'name' => '', 'min_cats' => 1, 'max_cats' => 1,
-                          'price' => '', 'total_rooms' => 1, 'features' => ''];
-        ?>
-        <table border="1" cellpadding="6" cellspacing="0">
+<?php elseif ($page === 'room_types'): ?>
+    <?php
+    $rows = $pdo->query("SELECT * FROM room_types ORDER BY room_type_id")->fetchAll();
+    $f = $editRow ?: ['room_type_id' => '', 'name' => '', 'min_cats' => 1, 'max_cats' => 1,
+                      'price' => '', 'total_rooms' => 1, 'features' => ''];
+    ?>
+    <div class="card shadow-sm mb-4"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
             <tr><th>ID</th><th>Name</th><th>Cats (min-max)</th><th>Price (RM)</th>
                 <th>Total Rooms</th><th>Features</th><th>Action</th></tr>
-            <?php foreach ($rows as $r): ?>
+        </thead>
+        <tbody>
+        <?php foreach ($rows as $r): ?>
             <tr>
-                <td><?= $r['room_type_id'] ?></td>
-                <td><?= htmlspecialchars($r['name']) ?></td>
-                <td><?= $r['min_cats'] ?>-<?= $r['max_cats'] ?></td>
+                <td><?= (int)$r['room_type_id'] ?></td>
+                <td><?= e($r['name']) ?></td>
+                <td><?= (int)$r['min_cats'] ?>-<?= (int)$r['max_cats'] ?></td>
                 <td><?= number_format($r['price'], 2) ?></td>
-                <td><?= $r['total_rooms'] ?></td>
-                <td><?= htmlspecialchars($r['features']) ?></td>
-                <td>
-                    <a href="admin.php?page=room_types&edit=<?= $r['room_type_id'] ?>">Edit</a>
-                    <form method="post" action="admin.php?page=room_types" style="display:inline"
+                <td><?= (int)$r['total_rooms'] ?></td>
+                <td><?= e($r['features']) ?></td>
+                <td class="text-nowrap">
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="admin.php?page=room_types&edit=<?= (int)$r['room_type_id'] ?>">Edit</a>
+                    <form method="post" action="admin.php?page=room_types" class="d-inline"
                           onsubmit="return confirm('Delete this room type?');">
                         <?= hiddenFields('delete_room') ?>
-                        <input type="hidden" name="room_type_id" value="<?= $r['room_type_id'] ?>">
-                        <button type="submit">Delete</button>
+                        <input type="hidden" name="room_type_id" value="<?= (int)$r['room_type_id'] ?>">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                     </form>
                 </td>
             </tr>
-            <?php endforeach; ?>
-        </table>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    </div></div>
 
-        <h4><?= $editRow ? 'Edit Room Type #' . $e['room_type_id'] : 'Add Room Type' ?></h4>
-        <form method="post" action="admin.php?page=room_types">
-            <?= hiddenFields('save_room') ?>
-            <input type="hidden" name="room_type_id" value="<?= htmlspecialchars((string)$e['room_type_id']) ?>">
-            <p>Name:<br><input type="text" name="name" maxlength="30" value="<?= htmlspecialchars($e['name']) ?>" required></p>
-            <p>Minimum cats:<br><input type="number" name="min_cats" min="1" value="<?= htmlspecialchars((string)$e['min_cats']) ?>" required></p>
-            <p>Maximum cats:<br><input type="number" name="max_cats" min="1" value="<?= htmlspecialchars((string)$e['max_cats']) ?>" required></p>
-            <p>Price per night (RM):<br><input type="number" name="price" min="0.01" step="0.01" value="<?= htmlspecialchars((string)$e['price']) ?>" required></p>
-            <p>Total rooms:<br><input type="number" name="total_rooms" min="1" value="<?= htmlspecialchars((string)$e['total_rooms']) ?>" required></p>
-            <p>Features:<br><input type="text" name="features" maxlength="150" size="50" value="<?= htmlspecialchars((string)$e['features']) ?>"></p>
-            <button type="submit"><?= $editRow ? 'Update' : 'Add' ?></button>
-            <?php if ($editRow): ?><a href="admin.php?page=room_types">Cancel</a><?php endif; ?>
-        </form>
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h5 class="text-brand"><?= $editRow ? 'Edit Room Type #' . (int)$f['room_type_id'] : 'Add Room Type' ?></h5>
+            <form method="post" action="admin.php?page=room_types" class="row g-3">
+                <?= hiddenFields('save_room') ?>
+                <input type="hidden" name="room_type_id" value="<?= e($f['room_type_id']) ?>">
+                <div class="col-md-4">
+                    <label class="form-label">Name</label>
+                    <input type="text" class="form-control" name="name" maxlength="30" value="<?= e($f['name']) ?>" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Min cats</label>
+                    <input type="number" class="form-control" name="min_cats" min="1" value="<?= e($f['min_cats']) ?>" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Max cats</label>
+                    <input type="number" class="form-control" name="max_cats" min="1" value="<?= e($f['max_cats']) ?>" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Price (RM)</label>
+                    <input type="number" class="form-control" name="price" min="0.01" step="0.01" value="<?= e($f['price']) ?>" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Total rooms</label>
+                    <input type="number" class="form-control" name="total_rooms" min="1" value="<?= e($f['total_rooms']) ?>" required>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Features</label>
+                    <input type="text" class="form-control" name="features" maxlength="150" value="<?= e($f['features']) ?>">
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-brand"><?= $editRow ? 'Update' : 'Add' ?></button>
+                    <?php if ($editRow): ?><a class="btn btn-outline-secondary" href="admin.php?page=room_types">Cancel</a><?php endif; ?>
+                </div>
+            </form>
+        </div>
+    </div>
 
-    <?php elseif ($page === 'services'): ?>
-        <?php
-        $rows = $pdo->query("SELECT * FROM services ORDER BY service_id")->fetchAll();
-        $e = $editRow ?: ['service_id' => '', 'name' => '', 'price' => ''];
-        ?>
-        <table border="1" cellpadding="6" cellspacing="0">
+<?php elseif ($page === 'services'): ?>
+    <?php
+    $rows = $pdo->query("SELECT * FROM services ORDER BY service_id")->fetchAll();
+    $f = $editRow ?: ['service_id' => '', 'name' => '', 'price' => ''];
+    ?>
+    <div class="card shadow-sm mb-4"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
             <tr><th>ID</th><th>Name</th><th>Price (RM)</th><th>Action</th></tr>
-            <?php foreach ($rows as $s): ?>
+        </thead>
+        <tbody>
+        <?php foreach ($rows as $s): ?>
             <tr>
-                <td><?= $s['service_id'] ?></td>
-                <td><?= htmlspecialchars($s['name']) ?></td>
+                <td><?= (int)$s['service_id'] ?></td>
+                <td><?= e($s['name']) ?></td>
                 <td><?= number_format($s['price'], 2) ?></td>
-                <td>
-                    <a href="admin.php?page=services&edit=<?= $s['service_id'] ?>">Edit</a>
-                    <form method="post" action="admin.php?page=services" style="display:inline"
+                <td class="text-nowrap">
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="admin.php?page=services&edit=<?= (int)$s['service_id'] ?>">Edit</a>
+                    <form method="post" action="admin.php?page=services" class="d-inline"
                           onsubmit="return confirm('Delete this service?');">
                         <?= hiddenFields('delete_service') ?>
-                        <input type="hidden" name="service_id" value="<?= $s['service_id'] ?>">
-                        <button type="submit">Delete</button>
+                        <input type="hidden" name="service_id" value="<?= (int)$s['service_id'] ?>">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                     </form>
                 </td>
             </tr>
-            <?php endforeach; ?>
-        </table>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    </div></div>
 
-        <h4><?= $editRow ? 'Edit Service #' . $e['service_id'] : 'Add Service' ?></h4>
-        <form method="post" action="admin.php?page=services">
-            <?= hiddenFields('save_service') ?>
-            <input type="hidden" name="service_id" value="<?= htmlspecialchars((string)$e['service_id']) ?>">
-            <p>Name:<br><input type="text" name="name" maxlength="50" value="<?= htmlspecialchars($e['name']) ?>" required></p>
-            <p>Price (RM):<br><input type="number" name="price" min="0.01" step="0.01" value="<?= htmlspecialchars((string)$e['price']) ?>" required></p>
-            <button type="submit"><?= $editRow ? 'Update' : 'Add' ?></button>
-            <?php if ($editRow): ?><a href="admin.php?page=services">Cancel</a><?php endif; ?>
-        </form>
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h5 class="text-brand"><?= $editRow ? 'Edit Service #' . (int)$f['service_id'] : 'Add Service' ?></h5>
+            <form method="post" action="admin.php?page=services" class="row g-3">
+                <?= hiddenFields('save_service') ?>
+                <input type="hidden" name="service_id" value="<?= e($f['service_id']) ?>">
+                <div class="col-md-7">
+                    <label class="form-label">Name</label>
+                    <input type="text" class="form-control" name="name" maxlength="50" value="<?= e($f['name']) ?>" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Price (RM)</label>
+                    <input type="number" class="form-control" name="price" min="0.01" step="0.01" value="<?= e($f['price']) ?>" required>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-brand"><?= $editRow ? 'Update' : 'Add' ?></button>
+                    <?php if ($editRow): ?><a class="btn btn-outline-secondary" href="admin.php?page=services">Cancel</a><?php endif; ?>
+                </div>
+            </form>
+        </div>
+    </div>
 
-    <?php elseif ($page === 'reservations'): ?>
-        <?php
-        $rows = $pdo->query("SELECT r.res_id, u.username, r.room_label, r.res_date, r.num_cats,
-                IFNULL(GROUP_CONCAT(CONCAT(s.name, ' (', c.name, ')') SEPARATOR ', '), '-') AS extras,
-                r.total_price, r.status
-            FROM reservations r
-            JOIN users u ON u.user_id = r.user_id
-            LEFT JOIN reservation_services rs ON rs.res_id = r.res_id
-            LEFT JOIN services s ON s.service_id = rs.service_id
-            LEFT JOIN cats c ON c.cat_id = rs.cat_id
-            GROUP BY r.res_id
-            ORDER BY r.res_id DESC")->fetchAll();
-        renderTable(['ID', 'User', 'Room', 'Date', 'Cats', 'Extra Services', 'Total (RM)', 'Status'], $rows);
-        $booked = $pdo->query("SELECT IFNULL(SUM(total_price), 0) FROM reservations
-            WHERE status <> 'CANCELLED'")->fetchColumn();
-        echo '<p><b>Total booked value (excluding cancelled): RM ' . number_format($booked, 2) . '</b></p>';
-        ?>
+<?php elseif ($page === 'reservations'): ?>
+    <?php
+    $rows = $pdo->query("SELECT r.res_id, u.username, r.room_label, r.res_date, r.num_cats,
+            IFNULL(GROUP_CONCAT(CONCAT(s.name, ' (', c.name, ')') SEPARATOR ', '), '-') AS extras,
+            r.total_price, r.status
+        FROM reservations r
+        JOIN users u ON u.user_id = r.user_id
+        LEFT JOIN reservation_services rs ON rs.res_id = r.res_id
+        LEFT JOIN services s ON s.service_id = rs.service_id
+        LEFT JOIN cats c ON c.cat_id = rs.cat_id
+        GROUP BY r.res_id
+        ORDER BY r.res_id DESC")->fetchAll();
+    foreach ($rows as &$row) {
+        $row['status'] = status_badge($row['status']);
+    }
+    unset($row);
+    renderTable(['ID', 'User', 'Room', 'Date', 'Cats', 'Extra Services', 'Total (RM)', 'Status'], $rows, [7]);
+    $booked = $pdo->query("SELECT IFNULL(SUM(total_price), 0) FROM reservations
+        WHERE status <> 'CANCELLED'")->fetchColumn();
+    ?>
+    <div class="alert alert-secondary mt-3">
+        Total booked value (excluding cancelled): <strong>RM <?= number_format($booked, 2) ?></strong>
+    </div>
 
-    <?php elseif ($page === 'payments'): ?>
-        <?php
-        $rows = $pdo->query("SELECT p.payment_id, u.username, p.res_id, p.amount, p.status, p.paid_at
-            FROM payments p JOIN users u ON u.user_id = p.user_id
-            ORDER BY p.payment_id DESC")->fetchAll();
-        renderTable(['Payment ID', 'User', 'Reservation', 'Amount (RM)', 'Status', 'Paid At'], $rows);
-        $paid = (float)$pdo->query("SELECT IFNULL(SUM(amount), 0) FROM payments
-            WHERE status = 'PAID'")->fetchColumn();
-        $refunds = (float)$pdo->query("SELECT IFNULL(SUM(refund_amount), 0)
-            FROM cancellations")->fetchColumn();
-        echo '<p>Total paid: RM ' . number_format($paid, 2) . '<br>';
-        echo 'Total refunded: RM ' . number_format($refunds, 2) . '<br>';
-        echo '<b>Net revenue: RM ' . number_format($paid - $refunds, 2) . '</b></p>';
-        ?>
+<?php elseif ($page === 'payments'): ?>
+    <?php
+    $rows = $pdo->query("SELECT p.payment_id, u.username, p.res_id, p.amount, p.status, p.paid_at
+        FROM payments p JOIN users u ON u.user_id = p.user_id
+        ORDER BY p.payment_id DESC")->fetchAll();
+    foreach ($rows as &$row) {
+        $row['status'] = status_badge($row['status']);
+    }
+    unset($row);
+    renderTable(['Payment ID', 'User', 'Reservation', 'Amount (RM)', 'Status', 'Paid At'], $rows, [4]);
+    $paid = (float)$pdo->query("SELECT IFNULL(SUM(amount), 0) FROM payments
+        WHERE status = 'PAID'")->fetchColumn();
+    $refunds = (float)$pdo->query("SELECT IFNULL(SUM(refund_amount), 0)
+        FROM cancellations")->fetchColumn();
+    ?>
+    <div class="row g-3 mt-2">
+        <div class="col-md-4">
+            <div class="card stat-card shadow-sm"><div class="card-body">
+                <div class="text-muted">Total paid</div>
+                <div class="stat-number">RM <?= number_format($paid, 2) ?></div>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card stat-card shadow-sm"><div class="card-body">
+                <div class="text-muted">Total refunded</div>
+                <div class="stat-number">RM <?= number_format($refunds, 2) ?></div>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card stat-card shadow-sm"><div class="card-body">
+                <div class="text-muted">Net revenue</div>
+                <div class="stat-number">RM <?= number_format($paid - $refunds, 2) ?></div>
+            </div></div>
+        </div>
+    </div>
 
-    <?php elseif ($page === 'cancellations'): ?>
-        <?php
-        $rows = $pdo->query("SELECT c.cancel_id, c.res_id, u.username, c.cancel_date,
-                c.refund_amount, c.reason
-            FROM cancellations c
-            JOIN reservations r ON r.res_id = c.res_id
-            JOIN users u ON u.user_id = r.user_id
-            ORDER BY c.cancel_id DESC")->fetchAll();
-        renderTable(['Cancel ID', 'Reservation', 'User', 'Date', 'Refund (RM)', 'Reason'], $rows);
-        ?>
+<?php elseif ($page === 'cancellations'): ?>
+    <?php
+    $rows = $pdo->query("SELECT c.cancel_id, c.res_id, u.username, c.cancel_date,
+            c.refund_amount, c.reason
+        FROM cancellations c
+        JOIN reservations r ON r.res_id = c.res_id
+        JOIN users u ON u.user_id = r.user_id
+        ORDER BY c.cancel_id DESC")->fetchAll();
+    renderTable(['Cancel ID', 'Reservation', 'User', 'Date', 'Refund (RM)', 'Reason'], $rows);
+    ?>
 
-    <?php elseif ($page === 'feedback'): ?>
-        <?php $rows = $pdo->query("SELECT f.feedback_id, u.username, f.name, f.rating, f.comment, f.created_at
-            FROM feedback f JOIN users u ON u.user_id = f.user_id
-            ORDER BY f.feedback_id DESC")->fetchAll(); ?>
-        <?php if (!$rows): ?>
-            <p>No records found.</p>
-        <?php else: ?>
-        <table border="1" cellpadding="6" cellspacing="0">
+<?php elseif ($page === 'feedback'): ?>
+    <?php $rows = $pdo->query("SELECT f.feedback_id, u.username, f.name, f.rating, f.comment, f.created_at
+        FROM feedback f JOIN users u ON u.user_id = f.user_id
+        ORDER BY f.feedback_id DESC")->fetchAll(); ?>
+    <?php if (!$rows): ?>
+        <div class="alert alert-info">No records found.</div>
+    <?php else: ?>
+    <div class="card shadow-sm"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
             <tr><th>ID</th><th>Username</th><th>Name</th><th>Rating</th>
                 <th>Comment</th><th>Submitted</th><th>Action</th></tr>
-            <?php foreach ($rows as $f): ?>
+        </thead>
+        <tbody>
+        <?php foreach ($rows as $fb): ?>
             <tr>
-                <td><?= $f['feedback_id'] ?></td>
-                <td><?= htmlspecialchars($f['username']) ?></td>
-                <td><?= htmlspecialchars($f['name']) ?></td>
-                <td><?= htmlspecialchars((string)$f['rating']) ?></td>
-                <td><?= htmlspecialchars((string)$f['comment']) ?></td>
-                <td><?= htmlspecialchars($f['created_at']) ?></td>
+                <td><?= (int)$fb['feedback_id'] ?></td>
+                <td><?= e($fb['username']) ?></td>
+                <td><?= e($fb['name']) ?></td>
+                <td>⭐ <?= e($fb['rating']) ?></td>
+                <td><?= e($fb['comment']) ?></td>
+                <td><?= e($fb['created_at']) ?></td>
                 <td>
-                    <form method="post" action="admin.php?page=feedback" style="display:inline"
+                    <form method="post" action="admin.php?page=feedback" class="d-inline"
                           onsubmit="return confirm('Delete this feedback?');">
                         <?= hiddenFields('delete_feedback') ?>
-                        <input type="hidden" name="feedback_id" value="<?= $f['feedback_id'] ?>">
-                        <button type="submit">Delete</button>
+                        <input type="hidden" name="feedback_id" value="<?= (int)$fb['feedback_id'] ?>">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                     </form>
                 </td>
             </tr>
-            <?php endforeach; ?>
-        </table>
-        <?php
-        $avg = $pdo->query("SELECT ROUND(AVG(rating), 1) FROM feedback")->fetchColumn();
-        if ($avg !== null && $avg !== false) {
-            echo '<p><b>Average rating: ' . htmlspecialchars((string)$avg) . ' / 5</b></p>';
-        }
-        ?>
-        <?php endif; ?>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    </div></div>
+    <?php $avg = $pdo->query("SELECT ROUND(AVG(rating), 1) FROM feedback")->fetchColumn(); ?>
+    <?php if ($avg !== null && $avg !== false): ?>
+        <div class="alert alert-secondary mt-3">Average rating: <strong><?= e($avg) ?> / 5</strong></div>
     <?php endif; ?>
-</body>
-</html>
+    <?php endif; ?>
+<?php endif; ?>
+
+<?php require 'footer.php'; ?>

@@ -1,10 +1,7 @@
 <?php
-session_start();
 require 'config.php';
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require 'functions.php';
+require_login();
 $uid = $_SESSION['user_id'];
 $error = '';
 
@@ -89,68 +86,92 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $pdo->commit();
+        flash_set('success', 'Reservation #' . $resId . ' confirmed. Room: ' . $label .
+            '. Total: RM' . number_format($total, 2) . '.');
         header('Location: reservations.php');
         exit;
 
-    } catch (PDOException $e) {
+    } catch (PDOException $ex) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         $error = 'System error. Please try again.';
-    } catch (Exception $e) {
+    } catch (Exception $ex) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        $error = $e->getMessage();
+        $error = $ex->getMessage();
     }
 }
+
+$pageTitle = 'Make Reservation';
+require 'header.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css">
-    <title>Make Reservation</title>
-</head>
-<body>
-    <h2>Make Reservation</h2>
-    <p><a href="dashboard.php">Back</a></p>
-    <?php if ($error): ?><p style="color:red;"><?= htmlspecialchars($error) ?></p><?php endif; ?>
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="text-brand mb-3">Make Reservation</h3>
+                <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
 
-    <?php if (!$cats): ?>
-        <p>You have no cats yet. <a href="cat_add.php">Add a cat first</a>.</p>
-    <?php else: ?>
-    <form method="post">
-        <p>Room type:<br>
-            <select name="room_type_id" required>
-                <option value="">-- Select --</option>
-                <?php foreach ($rooms as $r): ?>
-                <option value="<?= $r['room_type_id'] ?>">
-                    <?= htmlspecialchars($r['name']) ?> -
-                    <?= $r['min_cats'] ?>-<?= $r['max_cats'] ?> cat(s) -
-                    RM<?= number_format($r['price'], 2) ?>
-                </option>
-                <?php endforeach; ?>
-            </select>
-        </p>
+                <?php if (!$cats): ?>
+                    <div class="alert alert-info mb-0">
+                        You have no cats yet. <a href="cat_add.php" class="alert-link">Add a cat first</a>.
+                    </div>
+                <?php else: ?>
+                <form method="post">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-7">
+                            <label class="form-label">Room type</label>
+                            <select class="form-select" name="room_type_id" required>
+                                <option value="">-- Select --</option>
+                                <?php foreach ($rooms as $r): ?>
+                                <option value="<?= (int)$r['room_type_id'] ?>">
+                                    <?= e($r['name']) ?> -
+                                    <?= (int)$r['min_cats'] ?>-<?= (int)$r['max_cats'] ?> cat(s) -
+                                    RM<?= number_format($r['price'], 2) ?>
+                                </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label">Date</label>
+                            <input type="date" class="form-control" name="res_date"
+                                   min="<?= date('Y-m-d') ?>" required>
+                        </div>
+                    </div>
 
-        <p>Date:<br>
-            <input type="date" name="res_date" min="<?= date('Y-m-d') ?>" required>
-        </p>
+                    <h6 class="mt-4">Select cats and additional services</h6>
+                    <?php foreach ($cats as $c): ?>
+                    <div class="card mb-2">
+                        <div class="card-body py-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="cats[]"
+                                       value="<?= (int)$c['cat_id'] ?>" id="cat<?= (int)$c['cat_id'] ?>">
+                                <label class="form-check-label fw-bold" for="cat<?= (int)$c['cat_id'] ?>">
+                                    🐱 <?= e($c['name']) ?>
+                                </label>
+                            </div>
+                            <div class="ms-4 mt-1">
+                                <?php foreach ($services as $s): ?>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox"
+                                           name="services[<?= (int)$c['cat_id'] ?>][]"
+                                           value="<?= (int)$s['service_id'] ?>"
+                                           id="svc<?= (int)$c['cat_id'] ?>_<?= (int)$s['service_id'] ?>">
+                                    <label class="form-check-label small"
+                                           for="svc<?= (int)$c['cat_id'] ?>_<?= (int)$s['service_id'] ?>">
+                                        <?= e($s['name']) ?> (RM<?= number_format($s['price'], 2) ?>)
+                                    </label>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
 
-        <p>Select cats and additional services:</p>
-        <?php foreach ($cats as $c): ?>
-        <fieldset style="margin-bottom:10px;">
-            <label>
-                <input type="checkbox" name="cats[]" value="<?= $c['cat_id'] ?>">
-                <b><?= htmlspecialchars($c['name']) ?></b>
-            </label><br>
-            <?php foreach ($services as $s): ?>
-            <label style="margin-left:20px;">
-                <input type="checkbox" name="services[<?= $c['cat_id'] ?>][]" value="<?= $s['service_id'] ?>">
-                <?= htmlspecialchars($s['name']) ?> (RM<?= number_format($s['price'], 2) ?>)
-            </label><br>
-            <?php endforeach; ?>
-        </fieldset>
-        <?php endforeach; ?>
-
-        <button type="submit">Submit Reservation</button>
-    </form>
-    <?php endif; ?>
-</body>
-</html>
+                    <button type="submit" class="btn btn-brand mt-3">Submit Reservation</button>
+                    <a class="btn btn-outline-secondary mt-3" href="dashboard.php">Cancel</a>
+                </form>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+<?php require 'footer.php'; ?>

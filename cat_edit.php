@@ -1,10 +1,7 @@
 <?php
-session_start();
 require 'config.php';
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require 'functions.php';
+require_login();
 $uid = $_SESSION['user_id'];
 $id  = (int)($_GET['id'] ?? $_POST['cat_id'] ?? 0);
 
@@ -12,7 +9,9 @@ $stmt = $pdo->prepare("SELECT * FROM cats WHERE cat_id = ? AND owner_id = ? AND 
 $stmt->execute([$id, $uid]);
 $cat = $stmt->fetch();
 if (!$cat) {
-    die('Cat not found.');
+    flash_set('danger', 'Cat not found.');
+    header('Location: cats.php');
+    exit;
 }
 
 $error = '';
@@ -34,35 +33,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             "UPDATE cats SET name=?, breed=?, age=?, colour=?, gender=? WHERE cat_id=? AND owner_id=?"
         );
         $stmt->execute([$name, $breed, (int)$age, $colour, $gender, $id, $uid]);
+        flash_set('success', 'Cat updated successfully.');
         header('Location: cats.php');
         exit;
     }
-    $cat = ['name'=>$name, 'breed'=>$breed, 'age'=>$age, 'colour'=>$colour, 'gender'=>$gender];
+    $cat = ['name' => $name, 'breed' => $breed, 'age' => $age, 'colour' => $colour, 'gender' => $gender];
 }
+
+$pageTitle = 'Edit Cat';
+require 'header.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css">
-    <title>Edit Cat</title>
-</head>
-<body>
-    <h2>Edit Cat</h2>
-    <?php if ($error): ?><p style="color:red;"><?= htmlspecialchars($error) ?></p><?php endif; ?>
-    <form method="post">
-        <input type="hidden" name="cat_id" value="<?= $id ?>">
-        <p>Name:<br><input type="text" name="name" value="<?= htmlspecialchars($cat['name']) ?>" required></p>
-        <p>Breed:<br><input type="text" name="breed" value="<?= htmlspecialchars($cat['breed']) ?>"></p>
-        <p>Age (years):<br><input type="number" name="age" min="0" value="<?= htmlspecialchars($cat['age']) ?>" required></p>
-        <p>Colour:<br><input type="text" name="colour" value="<?= htmlspecialchars($cat['colour']) ?>"></p>
-        <p>Gender:<br>
-            <select name="gender" required>
-                <option value="Female" <?= $cat['gender']==='Female' ? 'selected' : '' ?>>Female</option>
-                <option value="Male" <?= $cat['gender']==='Male' ? 'selected' : '' ?>>Male</option>
-            </select>
-        </p>
-        <button type="submit">Update</button>
-        <a href="cats.php">Cancel</a>
-    </form>
-</body>
-</html>
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="text-brand mb-3">Edit Cat</h3>
+                <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
+                <form method="post">
+                    <input type="hidden" name="cat_id" value="<?= $id ?>">
+                    <div class="mb-3">
+                        <label class="form-label">Name</label>
+                        <input type="text" class="form-control" name="name" value="<?= e($cat['name']) ?>" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Breed</label>
+                        <input type="text" class="form-control" name="breed" value="<?= e($cat['breed']) ?>">
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label class="form-label">Age (years)</label>
+                            <input type="number" class="form-control" name="age" min="0" value="<?= e($cat['age']) ?>" required>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="form-label">Gender</label>
+                            <select class="form-select" name="gender" required>
+                                <option value="Female" <?= $cat['gender'] === 'Female' ? 'selected' : '' ?>>Female</option>
+                                <option value="Male" <?= $cat['gender'] === 'Male' ? 'selected' : '' ?>>Male</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Colour</label>
+                        <input type="text" class="form-control" name="colour" value="<?= e($cat['colour']) ?>">
+                    </div>
+                    <button type="submit" class="btn btn-brand">Update</button>
+                    <a class="btn btn-outline-secondary" href="cats.php">Cancel</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<?php require 'footer.php'; ?>

@@ -1,18 +1,21 @@
 <?php
-session_start();
 require 'config.php';
+require 'functions.php';
 
 $error = '';
-$success = '';
+$username = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
+    $confirm  = $_POST['confirm'] ?? '';
 
     if ($username === '' || strlen($username) > 20) {
         $error = 'Invalid username (maximum 20 characters).';
     } elseif (strlen($password) < 6) {
         $error = 'Password must be at least 6 characters.';
+    } elseif ($password !== $confirm) {
+        $error = 'Passwords do not match.';
     } else {
         $stmt = $pdo->prepare("SELECT user_id FROM users WHERE username = ?");
         $stmt->execute([$username]);
@@ -22,26 +25,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hash = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $pdo->prepare("INSERT INTO users (username, password_hash) VALUES (?, ?)");
             $stmt->execute([$username, $hash]);
-            $success = 'Registration successful! Please log in.';
+            flash_set('success', 'Registration successful! Please log in.');
+            header('Location: login.php');
+            exit;
         }
     }
 }
+
+$pageTitle = 'Register';
+require 'header.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css">
-    <title>Register - Purrfect Stay</title>
-</head>
-<body>
-    <h2>Register</h2>
-    <?php if ($error): ?><p style="color:red;"><?= htmlspecialchars($error) ?></p><?php endif; ?>
-    <?php if ($success): ?><p style="color:green;"><?= htmlspecialchars($success) ?></p><?php endif; ?>
-    <form method="post">
-        <p>Username:<br><input type="text" name="username" maxlength="20" required></p>
-        <p>Password:<br><input type="password" name="password" required></p>
-        <button type="submit">Register</button>
-    </form>
-    <p>Already have an account? <a href="login.php">Login</a></p>
-</body>
-</html>
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="text-brand mb-3">Create Account</h3>
+                <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
+                <form method="post">
+                    <div class="mb-3">
+                        <label class="form-label">Username</label>
+                        <input type="text" class="form-control" name="username" maxlength="20"
+                               value="<?= e($username) ?>" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password</label>
+                        <input type="password" class="form-control" name="password" required>
+                        <div class="form-text">At least 6 characters.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Confirm Password</label>
+                        <input type="password" class="form-control" name="confirm" required>
+                    </div>
+                    <button type="submit" class="btn btn-brand w-100">Register</button>
+                </form>
+                <p class="text-center mt-3 mb-0">Already have an account? <a href="login.php">Login</a></p>
+            </div>
+        </div>
+    </div>
+</div>
+<?php require 'footer.php'; ?>
